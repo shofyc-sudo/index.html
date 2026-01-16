@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Capriolo - Control de Vacaciones Ley Argentina</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --azul-capriolo: #001A70;
+            --naranja-capriolo: #FF8C00;
+            --texto-negro: #000000;
+        }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #d1d5db;
+            color: var(--texto-negro);
+        }
+        .bg-azul-capriolo { background-color: var(--azul-capriolo); }
+        .text-azul-capriolo { color: var(--azul-capriolo); }
+        
+        input, select {
+            color: var(--texto-negro) !important;
+            font-weight: 800 !important;
+            border: 2px solid #374151 !important;
+            background-color: #ffffff !important;
+        }
+        
+        input:focus, select:focus {
+            outline: 3px solid var(--naranja-capriolo);
+            border-color: var(--azul-capriolo) !important;
+        }
+
+        .stat-card {
+            border: 3px solid #374151;
+            background: #ffffff;
+            transition: transform 0.2s;
+        }
+
+        .badge-sector {
+            background-color: #f3f4f6;
+            border: 1px solid #9ca3af;
+            color: #000000;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 10px;
+            font-weight: 800;
+        }
+
+        .periodo-row {
+            padding-bottom: 0.5rem;
+            margin-bottom: 0.5rem;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .periodo-row:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        @media print {
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-full mx-auto space-y-6">
+        
+        <!-- Header -->
+        <header class="bg-azul-capriolo rounded-2xl p-6 flex flex-col md:flex-row justify-between items-center shadow-2xl border-b-8 border-orange-600">
+            <div class="flex items-center space-x-4">
+                <div class="bg-white p-2 rounded-lg font-black text-azul-capriolo text-3xl px-4 border-2 border-black">
+                    CAPRIOLO
+                </div>
+                <div>
+                    <h1 class="text-white text-2xl font-black tracking-tight uppercase">Control de Vacaciones</h1>
+                    <p class="text-orange-400 text-xs font-black tracking-[0.3em] uppercase">Ley LCT Argentina</p>
+                </div>
+            </div>
+            
+            <div class="mt-4 md:mt-0 flex flex-col md:flex-row gap-4 no-print items-end">
+                <div class="w-full md:w-64">
+                    <label class="text-white text-[11px] font-black uppercase mb-1 block tracking-widest">Consultar Colaborador:</label>
+                    <input type="text" id="buscadorPersona" list="listaPersonas" placeholder="BUSCAR NOMBRE..." 
+                        class="w-full rounded-xl bg-white p-3 text-sm font-black text-black outline-none shadow-inner border-2 border-black"
+                        oninput="buscarYActualizarStats()">
+                    <datalist id="listaPersonas"></datalist>
+                </div>
+                <div class="flex flex-col items-center">
+                    <label for="importExcel" class="bg-green-600 hover:bg-green-700 text-white font-black text-[10px] px-4 py-3 rounded-xl cursor-pointer shadow-lg transition-all border-b-4 border-green-900 uppercase">
+                        📥 Importar Excel
+                    </label>
+                    <input type="file" id="importExcel" accept=".xlsx, .xls" class="hidden" onchange="importarDesdeExcel(event)">
+                </div>
+            </div>
+        </header>
+
+        <!-- Indicadores de Días -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4 no-print">
+            <div class="stat-card p-4 rounded-2xl shadow-xl bg-blue-50">
+                <p class="text-[10px] font-black text-black uppercase tracking-widest mb-1">Colaborador</p>
+                <div id="nombreConsultado" class="text-lg font-black text-azul-capriolo mt-2 break-words truncate">-</div>
+                <p id="labelInfoIngreso" class="text-[8px] text-gray-500 font-bold uppercase mt-1">Seleccione empleado</p>
+            </div>
+
+            <div class="stat-card p-4 rounded-2xl shadow-xl">
+                <p class="text-[10px] font-black text-black uppercase tracking-widest mb-1">Cupo LCT</p>
+                <div id="statTotales" class="text-5xl font-black text-black">0</div>
+                <p class="text-[8px] text-gray-400 font-bold uppercase mt-1">Total por antigüedad</p>
+            </div>
+
+            <div class="stat-card p-4 rounded-2xl shadow-xl border-orange-500">
+                <p class="text-[10px] font-black text-black uppercase tracking-widest mb-1">Días Gozados</p>
+                <div id="statTomados" class="text-5xl font-black text-orange-600">0</div>
+                <p class="text-[8px] text-orange-400 font-bold uppercase mt-1">Periodos tomados</p>
+            </div>
+
+            <div class="stat-card p-4 rounded-2xl shadow-xl border-orange-700 bg-orange-50">
+                <p class="text-[10px] font-black text-orange-900 uppercase tracking-widest mb-1">Venta Vacaciones</p>
+                <div id="statVendidos" class="text-5xl font-black text-orange-800">0</div>
+                <p class="text-[8px] text-orange-700 font-bold uppercase mt-1">Días compensados</p>
+            </div>
+
+            <div class="stat-card p-4 rounded-2xl shadow-xl border-green-600">
+                <p class="text-[10px] font-black text-black uppercase tracking-widest mb-1">Saldo Libre</p>
+                <div id="statPendientes" class="text-5xl font-black text-green-700">0</div>
+                <p class="text-[8px] text-green-600 font-bold uppercase mt-1">Días disponibles</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <!-- Formulario -->
+            <div class="lg:col-span-4 no-print">
+                <div class="bg-white p-6 rounded-3xl shadow-2xl border-4 border-gray-400">
+                    <h2 class="text-black font-black text-xl uppercase mb-6 border-b-4 border-azul-capriolo pb-2">Carga de Datos</h2>
+                    <form id="vacacionesForm" class="space-y-4">
+                        <input type="hidden" id="editingId" value="">
+                        
+                        <div>
+                            <label class="block text-[11px] font-black text-black uppercase mb-1">Apellido y Nombre</label>
+                            <input type="text" id="empleado" required placeholder="APELLIDO Y NOMBRE" class="w-full rounded-xl p-3 uppercase font-black" onblur="identificarColaborador()">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-[11px] font-black text-black uppercase mb-1">Fecha Ingreso</label>
+                                <input type="date" id="fechaIngreso" required onchange="validarYCalcular()" class="w-full rounded-xl p-3 font-black text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-black text-black uppercase mb-1">Cupo Asignado</label>
+                                <input type="number" id="cupoTotal" required class="w-full rounded-xl p-3 font-black text-center text-blue-900 bg-blue-50 border-2 border-blue-900">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-[11px] font-black text-black uppercase mb-1">Sector</label>
+                                <select id="sector" required class="w-full rounded-xl p-3 font-black text-xs cursor-pointer">
+                                    <option value="" disabled selected>ELEGIR...</option>
+                                    <option>RRHH</option><option>Gerencia</option><option>Administración</option>
+                                    <option>Salón</option><option>Depósito</option><option>Auditores</option>
+                                    <option>Carnicería</option><option>Panadería</option><option>Fiambrería</option>
+                                    <option>Verdulería</option><option>Cajas</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-black text-black uppercase mb-1">Concepto</label>
+                                <select id="tipo" class="w-full rounded-xl p-3 font-black text-xs cursor-pointer">
+                                    <option>Vacaciones Ordinarias</option>
+                                    <option>Licencia Médica</option>
+                                    <option>Accidente</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <!-- Periodos de Vacaciones -->
+                        <div class="bg-gray-100 p-4 rounded-2xl border-2 border-black space-y-2">
+                            <div class="flex justify-between items-center">
+                                <p class="text-[10px] font-black uppercase">Periodos de Licencia</p>
+                                <div class="flex gap-1">
+                                    <button type="button" onclick="setFechaHoy()" class="bg-orange-500 text-white text-[9px] font-black px-2 py-1 rounded-md hover:bg-orange-600 uppercase">
+                                        📅 Hoy
+                                    </button>
+                                    <button type="button" onclick="agregarFilaPeriodo()" class="bg-azul-capriolo text-white text-[9px] font-black px-2 py-1 rounded-md hover:bg-black uppercase">
+                                        + Fila
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="containerFilasPeriodos" class="space-y-1 max-h-48 overflow-y-auto pr-1">
+                            </div>
+                        </div>
+
+                        <div class="bg-orange-100 p-4 rounded-2xl border-2 border-orange-600">
+                            <label class="block text-[10px] font-black text-orange-900 uppercase mb-2 text-center tracking-widest">Venta de Vacaciones (Días)</label>
+                            <input type="number" id="diasVenta" placeholder="DÍAS VENDIDOS" class="w-full rounded-xl p-3 font-black text-center border-orange-500">
+                        </div>
+                        
+                        <button type="submit" id="submitBtn" class="w-full bg-azul-capriolo hover:bg-black text-white font-black py-4 rounded-xl shadow-lg transition-all uppercase tracking-widest border-b-8 border-blue-950">
+                            Cargar al Historial
+                        </button>
+                        
+                        <button type="button" id="cancelEdit" onclick="cancelarEdicion()" class="hidden w-full bg-red-700 text-white font-black py-3 rounded-xl uppercase text-sm mt-2">
+                            Cancelar Edición
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Tabla de Historial -->
+            <div class="lg:col-span-8">
+                <div class="bg-white rounded-3xl shadow-2xl overflow-hidden border-4 border-gray-400">
+                    <div class="p-6 bg-gray-100 border-b-4 border-gray-300 flex flex-col md:flex-row justify-between items-center gap-4">
+                        <div class="flex flex-col">
+                           <h3 class="text-black font-black uppercase tracking-widest text-sm">Registro de Vacaciones</h3>
+                           <div class="flex gap-2">
+                               <button onclick="eliminarTodo()" class="text-[9px] font-black text-red-600 uppercase hover:underline text-left mt-1 no-print">Eliminar Todo</button>
+                               <button onclick="descargarExcel()" class="text-[9px] font-black text-green-700 uppercase hover:underline text-left mt-1 no-print">Exportar a Excel</button>
+                           </div>
+                        </div>
+                        <select id="filtroSector" onchange="actualizarInterfaz()" class="bg-white border-2 border-black rounded-lg p-2 text-xs font-black uppercase no-print">
+                            <option value="TODOS">TODOS LOS SECTORES</option>
+                            <option>RRHH</option><option>Gerencia</option><option>Administración</option>
+                            <option>Salón</option><option>Depósito</option><option>Auditores</option>
+                            <option>Carnicería</option><option>Panadería</option><option>Fiambrería</option>
+                            <option>Verdulería</option><option>Cajas</option>
+                        </select>
+                    </div>
+                    
+                    <div class="overflow-x-auto min-h-[500px]">
+                        <table class="min-w-full">
+                            <thead>
+                                <tr class="bg-black text-white text-[10px] uppercase font-black tracking-widest">
+                                    <th class="px-6 py-4 text-left">Empleado</th>
+                                    <th class="px-6 py-4 text-left">Sector</th>
+                                    <th class="px-6 py-4 text-left">Periodos / Ventas</th>
+                                    <th class="px-6 py-4 text-center">Días</th>
+                                    <th class="px-6 py-4 text-center no-print">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="listaVacaciones" class="divide-y-2 divide-gray-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'capriolo_v4_storage';
+        let registros = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+        let contadorFilas = 0;
+
+        // --- FUNCIONES DE CÁLCULO LCT ---
+        
+        function calcularCupoDesdeFecha(fechaString) {
+            if(!fechaString) return 14;
+            const parts = fechaString.split('-');
+            const yIn = parseInt(parts[0]);
+            const mIn = parseInt(parts[1]);
+            const dIn = parseInt(parts[2]);
+            
+            const fechaIngreso = new Date(Date.UTC(yIn, mIn - 1, dIn));
+            const fechaCorte = new Date(Date.UTC(2025, 11, 31)); 
+            
+            let antiguedadAnios = 2025 - yIn;
+            const diffMilis = fechaCorte - fechaIngreso;
+            const diasTrabajados = Math.floor(diffMilis / (1000 * 60 * 60 * 24)) + 1;
+
+            if (diasTrabajados < 182) {
+                return Math.floor(diasTrabajados / 20);
+            } else {
+                if (antiguedadAnios < 5) return 14;
+                else if (antiguedadAnios < 10) return 21;
+                else if (antiguedadAnios < 20) return 28;
+                else return 35;
+            }
+        }
+
+        // --- FUNCIONES DE FECHA ---
+
+        function setFechaHoy() {
+            const hoy = new Date().toISOString().split('T')[0];
+            const inis = document.getElementsByName('fechaInicio');
+            let llena = false;
+            for(let i=0; i<inis.length; i++) {
+                if(!inis[i].value) {
+                    inis[i].value = hoy;
+                    llena = true;
+                    break;
+                }
+            }
+            if(!llena) agregarFilaPeriodo(hoy, "");
+        }
+
+        // --- IMPORTACIÓN EXCEL ---
+
+        function formatExcelDate(serial) {
+            if (!serial) return "";
+            // Si ya es un string con formato YYYY-MM-DD
+            if (typeof serial === 'string' && serial.includes('-')) return serial;
+            // Si es un número (formato serial de Excel)
+            const date = new Date((serial - 25569) * 86400 * 1000);
+            return date.toISOString().split('T')[0];
+        }
+
+        function importarDesdeExcel(event) {
+            const file = event.target.files[0];
+            if(!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, {type: 'array'});
+                const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                const json = XLSX.utils.sheet_to_json(sheet);
+
+                if(confirm(`Se han detectado ${json.length} registros. ¿Desea importarlos?\n\nFormato requerido: Apellido y Nombre, Sector, Fecha de Ingreso.`)) {
+                    json.forEach(row => {
+                        const nombre = (row["Apellido y Nombre"] || row["APELLIDO Y NOMBRE"] || row["Nombre"] || "").toUpperCase().trim();
+                        const sector = row["Sector"] || row["SECTOR"] || "Administración";
+                        const fIngRaw = row["Fecha de Ingreso"] || row["FECHA DE INGRESO"] || row["Ingreso"];
+                        const fechaIngreso = formatExcelDate(fIngRaw);
+                        
+                        if(nombre) {
+                            const cupoCalc = calcularCupoDesdeFecha(fechaIngreso);
+                            const nuevo = {
+                                id: Date.now() + Math.random(),
+                                empleado: nombre,
+                                sector: sector,
+                                fechaIngreso: fechaIngreso,
+                                cupoTotal: cupoCalc,
+                                diasGozados: 0,
+                                diasVendidos: 0,
+                                totalRegistro: 0,
+                                detallesStr: "",
+                                dataFechas: { inicios: [], fines: [] }
+                            };
+                            registros.unshift(nuevo);
+                        }
+                    });
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(registros));
+                    actualizarInterfaz();
+                    actualizarSugerencias();
+                    alert("Importación finalizada.");
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = ""; // Reset input
+        }
+
+        // --- RESTO DE LÓGICA ---
+
+        function agregarFilaPeriodo(inicioVal = "", finVal = "") {
+            contadorFilas++;
+            const container = document.getElementById('containerFilasPeriodos');
+            const div = document.createElement('div');
+            div.className = "grid grid-cols-2 gap-2 periodo-row relative group";
+            div.id = `filaPeriodo_${contadorFilas}`;
+            div.innerHTML = `
+                <input type="date" name="fechaInicio" value="${inicioVal}" class="w-full rounded-lg p-2 font-black text-[11px]">
+                <div class="relative">
+                    <input type="date" name="fechaFin" value="${finVal}" class="w-full rounded-lg p-2 font-black text-[11px]">
+                    <button type="button" onclick="removerFila('${div.id}')" class="absolute -right-1 -top-1 bg-red-500 text-white rounded-full w-4 h-4 text-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">X</button>
+                </div>
+            `;
+            container.appendChild(div);
+        }
+
+        function removerFila(id) {
+            document.getElementById(id).remove();
+        }
+
+        function resetearFilas() {
+            document.getElementById('containerFilasPeriodos').innerHTML = "";
+            contadorFilas = 0;
+            for(let i=0; i<2; i++) agregarFilaPeriodo();
+        }
+
+        function identificarColaborador() {
+            const nombre = document.getElementById('empleado').value.toUpperCase().trim();
+            if(!nombre) return;
+            const previo = registros.find(r => r.empleado.toUpperCase() === nombre);
+            if(previo) {
+                document.getElementById('fechaIngreso').value = previo.fechaIngreso || "";
+                document.getElementById('sector').value = previo.sector;
+                validarYCalcular();
+            }
+        }
+
+        function validarYCalcular() {
+            const fIng = document.getElementById('fechaIngreso').value;
+            if(!fIng) return;
+            document.getElementById('cupoTotal').value = calcularCupoDesdeFecha(fIng);
+            buscarYActualizarStats();
+        }
+
+        function descargarExcel() {
+            const dataToExport = registros.map(r => ({
+                "Apellido y Nombre": r.empleado,
+                "Sector": r.sector,
+                "Fecha de Ingreso": r.fechaIngreso,
+                "Cupo LCT": r.cupoTotal,
+                "Días Gozados": r.diasGozados,
+                "Venta": r.diasVendidos,
+                "Total Usado": r.totalRegistro,
+                "Detalle Periodos": r.detallesStr
+            }));
+            const ws = XLSX.utils.json_to_sheet(dataToExport);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Vacaciones");
+            XLSX.writeFile(wb, "Historial_Vacaciones_Capriolo.xlsx");
+        }
+
+        function getStats(nombre) {
+            if (!nombre) return { totales: 0, gozados: 0, vendidos: 0, pendientes: 0 };
+            const nBusqueda = nombre.trim().toUpperCase();
+            const historial = registros.filter(r => r.empleado.trim().toUpperCase() === nBusqueda);
+            if (historial.length === 0) return { totales: 0, gozados: 0, vendidos: 0, pendientes: 0 };
+            
+            const cupoActual = parseInt(historial[0].cupoTotal) || 0;
+            let gozados = 0, vendidos = 0;
+            historial.forEach(r => {
+                gozados += r.diasGozados || 0;
+                vendidos += r.diasVendidos || 0;
+            });
+            return { 
+                totales: cupoActual, gozados, vendidos,
+                pendientes: cupoActual - (gozados + vendidos)
+            };
+        }
+
+        function buscarYActualizarStats() {
+            const query = document.getElementById('buscadorPersona').value || document.getElementById('empleado').value;
+            const stats = getStats(query);
+            document.getElementById('nombreConsultado').textContent = query.toUpperCase() || "-";
+            document.getElementById('statTotales').textContent = stats.totales;
+            document.getElementById('statTomados').textContent = stats.gozados;
+            document.getElementById('statVendidos').textContent = stats.vendidos;
+            document.getElementById('statPendientes').textContent = stats.pendientes;
+        }
+
+        document.getElementById('vacacionesForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const idEdit = document.getElementById('editingId').value;
+            const emp = document.getElementById('empleado').value.toUpperCase().trim();
+            const cupo = parseInt(document.getElementById('cupoTotal').value) || 0;
+            const sec = document.getElementById('sector').value;
+            const fIng = document.getElementById('fechaIngreso').value;
+            const venta = parseInt(document.getElementById('diasVenta').value) || 0;
+
+            let gozados = 0, detalles = [], inisArr = [], finsArr = [];
+            const inis = document.getElementsByName('fechaInicio');
+            const fins = document.getElementsByName('fechaFin');
+            
+            for (let i = 0; i < inis.length; i++) {
+                if (inis[i].value && fins[i].value) {
+                    const ini = new Date(inis[i].value + 'T00:00:00');
+                    const fin = new Date(fins[i].value + 'T00:00:00');
+                    const diff = Math.ceil(Math.abs(fin - ini) / (1000 * 60 * 60 * 24)) + 1;
+                    gozados += diff;
+                    detalles.push(`${ini.toLocaleDateString('es-AR')} al ${fin.toLocaleDateString('es-AR')}`);
+                    inisArr.push(inis[i].value);
+                    finsArr.push(fins[i].value);
+                }
+            }
+
+            const nuevoReg = {
+                id: idEdit ? parseFloat(idEdit) : Date.now(),
+                empleado: emp, cupoTotal: cupo, sector: sec, fechaIngreso: fIng,
+                diasGozados: gozados, diasVendidos: venta, totalRegistro: gozados + venta,
+                detallesStr: detalles.join(' | '), dataFechas: { inicios: inisArr, fines: finsArr }
+            };
+
+            if (idEdit) {
+                const idx = registros.findIndex(r => r.id == idEdit);
+                registros[idx] = nuevoReg;
+            } else {
+                registros.unshift(nuevoReg);
+            }
+
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(registros));
+            cancelarEdicion();
+            actualizarInterfaz();
+            actualizarSugerencias();
+        });
+
+        function editar(id) {
+            const r = registros.find(reg => reg.id === id);
+            document.getElementById('editingId').value = r.id;
+            document.getElementById('empleado').value = r.empleado;
+            document.getElementById('fechaIngreso').value = r.fechaIngreso;
+            document.getElementById('sector').value = r.sector;
+            document.getElementById('diasVenta').value = r.diasVendidos || "";
+            document.getElementById('containerFilasPeriodos').innerHTML = "";
+            contadorFilas = 0;
+            if(r.dataFechas && r.dataFechas.inicios.length > 0) {
+                r.dataFechas.inicios.forEach((ini, idx) => agregarFilaPeriodo(ini, r.dataFechas.fines[idx]));
+            } else resetearFilas();
+            document.getElementById('submitBtn').textContent = "GUARDAR CAMBIOS";
+            document.getElementById('cancelEdit').classList.remove('hidden');
+            window.scrollTo({top: 0, behavior:'smooth'});
+            validarYCalcular();
+        }
+
+        function cancelarEdicion() {
+            document.getElementById('vacacionesForm').reset();
+            document.getElementById('editingId').value = "";
+            document.getElementById('submitBtn').textContent = "Cargar al Historial";
+            document.getElementById('cancelEdit').classList.add('hidden');
+            resetearFilas();
+        }
+
+        function eliminarTodo() {
+            if(confirm("¿Borrar todo el historial?")) {
+                registros = [];
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(registros));
+                actualizarInterfaz();
+            }
+        }
+
+        function eliminar(id) {
+            if(confirm("¿Eliminar registro?")) {
+                registros = registros.filter(r => r.id !== id);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(registros));
+                actualizarInterfaz();
+            }
+        }
+
+        function actualizarSugerencias() {
+            const nombres = [...new Set(registros.map(r => r.empleado.toUpperCase()))];
+            document.getElementById('listaPersonas').innerHTML = nombres.map(n => `<option value="${n}">`).join('');
+        }
+
+        function actualizarInterfaz() {
+            const secF = document.getElementById('filtroSector').value;
+            const filtrados = secF === "TODOS" ? registros : registros.filter(r => r.sector === secF);
+            const tabla = document.getElementById('listaVacaciones');
+            
+            tabla.innerHTML = filtrados.map(r => {
+                let detalleUI = "";
+                if(r.detallesStr) detalleUI += `<div class="text-[9px] font-bold text-gray-700 uppercase">Periodos: ${r.detallesStr}</div>`;
+                if(r.diasVendidos > 0) detalleUI += `<div class="mt-1 inline-block bg-orange-100 border border-orange-400 px-2 py-0.5 rounded text-[8px] font-black text-orange-700 uppercase">VENTA: ${r.diasVendidos} DÍAS</div>`;
+
+                return `
+                <tr class="hover:bg-blue-50 font-bold text-black border-b border-gray-200">
+                    <td class="px-6 py-4">
+                        <div class="text-sm font-black text-azul-capriolo uppercase">${r.empleado}</div>
+                        <div class="text-[9px] text-gray-500 uppercase font-black">Cupo: ${r.cupoTotal}d</div>
+                    </td>
+                    <td class="px-6 py-4"><span class="badge-sector">${r.sector}</span></td>
+                    <td class="px-6 py-4">${detalleUI || '-'}</td>
+                    <td class="px-6 py-4 text-center"><span class="text-sm font-black text-red-600">-${r.totalRegistro}</span></td>
+                    <td class="px-6 py-4 text-center no-print">
+                        <div class="flex flex-col gap-1">
+                            <button onclick="editar(${r.id})" class="text-[8px] bg-blue-600 text-white p-1 rounded uppercase font-black hover:bg-black">Editar</button>
+                            <button onclick="eliminar(${r.id})" class="text-[8px] bg-red-600 text-white p-1 rounded uppercase font-black hover:bg-black">Borrar</button>
+                        </div>
+                    </td>
+                </tr>`;
+            }).join('');
+            buscarYActualizarStats();
+        }
+
+        window.onload = () => {
+            resetearFilas();
+            actualizarSugerencias();
+            actualizarInterfaz();
+        }
+    </script>
+</body>
+</html>
